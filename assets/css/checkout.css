@@ -7,6 +7,9 @@
         .form-group {
             margin-bottom: 20px;
         }
+        .form-label {
+            font-family: "Playfair Display", serif;
+        }
         .form-row {
             display: grid;
             grid-template-columns: 1fr 1fr;
