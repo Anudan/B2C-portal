@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Urban Barrels | eSewa Payment Success</title>
+    <meta name="description" content="Your eSewa payment was successful. Thank you for shopping with Urban Barrels.">
+
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&family=Montserrat:wght@300;400;500;600&display=swap" rel="stylesheet">
+
+    <link rel="stylesheet" href="../assets/css/style.css">
+    <link rel="stylesheet" href="../assets/css/esewa-success.css">
+</head>
+<body>
+
+    <!-- HEADER -->
+    <script src="../assets/js/header.js"></script>
+
+    <div class="esewa-result-container" id="result-container">
+        <!-- Spinner shown while verifying -->
+        <div id="verifying-state" class="result-card">
+            <div class="esewa-spinner"></div>
+            <h2>Verifying your payment...</h2>
+            <p>Please wait while we confirm your transaction with eSewa.</p>
+        </div>
+
+        <!-- Success state -->
+        <div id="success-state" class="result-card" style="display:none;">
+            <div class="result-icon success-icon">✓</div>
+            <h2 class="result-title">Payment Successful!</h2>
+            <p class="result-subtitle">Your eSewa payment has been verified and your order has been placed.</p>
+            <div class="result-details" id="result-details"></div>
+            <div class="result-actions">
+                <a href="index.html" class="btn-primary result-btn">Return to Home</a>
+                <a href="shop.html" class="btn-secondary result-btn">Continue Shopping</a>
+            </div>
+        </div>
+
+        <!-- Failure state -->
+        <div id="failure-state" class="result-card" style="display:none;">
+            <div class="result-icon failure-icon">✗</div>
+            <h2 class="result-title">Payment Verification Failed</h2>
+            <p class="result-subtitle" id="failure-message">We could not verify your payment. If money was deducted, it will be refunded by eSewa.</p>
+            <div class="result-actions">
+                <a href="checkout.html" class="btn-primary result-btn">Try Again</a>
+                <a href="index.html" class="btn-secondary result-btn">Go Home</a>
+            </div>
+        </div>
+    </div>
+
+    <script src="../assets/js/utils/cart-logic.js"></script>
+    <script>
+        (async () => {
+            const urlParams = new URLSearchParams(window.location.search);
+            const encodedData = urlParams.get('data');
+
+            const verifyingEl = document.getElementById('verifying-state');
+            const successEl   = document.getElementById('success-state');
+            const failureEl   = document.getElementById('failure-state');
+            const failureMsg  = document.getElementById('failure-message');
+
+            function showSuccess(orderId, transactionCode, total) {
+                verifyingEl.style.display = 'none';
+                successEl.style.display   = 'block';
+
+                document.getElementById('result-details').innerHTML = `
+                    <div class="detail-row"><span>Order ID</span><strong>#UB-${orderId}</strong></div>
+                    <div class="detail-row"><span>Transaction Code</span><strong>${transactionCode}</strong></div>
+                    <div class="detail-row"><span>Amount Paid</span><strong>₨ ${parseFloat(total).toLocaleString()}</strong></div>
+                    <div class="detail-row"><span>Payment Method</span><strong>eSewa</strong></div>
+                `;
+            }
+
+            function showFailure(msg) {
+                verifyingEl.style.display = 'none';
+                failureEl.style.display   = 'block';
+                if (msg) failureMsg.textContent = msg;
+            }
+
+            if (!encodedData) {
+                showFailure('No payment data received. Please contact support.');
+                return;
+            }
+
+            // Retrieve pending order data saved before redirect
+            const pendingOrder = JSON.parse(sessionStorage.getItem('pendingOrder') || 'null');
+
+            try {
+                const response = await fetch('http://localhost:3000/api/esewa/verify-and-order', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        encodedData: encodedData,
+                        orderData: pendingOrder
+                    })
+                });
+
+                const data = await response.json();
+
+                if (data.success) {
+                    // Clear cart and pending order
+                    if (window.CartLogic) window.CartLogic.clearCart();
+                    sessionStorage.removeItem('pendingOrder');
+
+                    showSuccess(data.orderId, data.transactionCode, pendingOrder?.totalAmount || '—');
+                } else {
+                    showFailure(data.message);
+                }
+            } catch (err) {
+                console.error('Verification error:', err);
+                showFailure('Could not connect to server to verify payment. Please contact support.');
+            }
+        })();
+    </script>
+</body>
+</html>

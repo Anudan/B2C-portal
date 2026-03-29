@@ -41,6 +41,19 @@ db.connect((err) => {
             });
         }
     });
+
+    // Self-healing: Ensure orders table has payment_method column
+    const checkPaymentMethodQuery = "SHOW COLUMNS FROM orders LIKE 'payment_method'";
+    db.query(checkPaymentMethodQuery, (err, results) => {
+        if (!err && results.length === 0) {
+            console.log('Adding missing payment_method column to orders table...');
+            const addColQuery = "ALTER TABLE orders ADD COLUMN payment_method VARCHAR(50) DEFAULT 'cod' AFTER contact_number";
+            db.query(addColQuery, (err) => {
+                if (err) console.error('Error adding payment_method column:', err);
+                else console.log('Successfully added payment_method column.');
+            });
+        }
+    });
 });
 
 // ============ FILE UPLOAD CONFIGURATION ============
@@ -422,6 +435,142 @@ app.patch('/api/orders/:id/status', (req, res) => {
         }
         res.json({ success: true, message: 'Order status updated' });
     });
+});
+
+// ============ ESEWA PAYMENT API ENDPOINTS ============
+const crypto = require('crypto');
+
+// eSewa Demo Credentials
+const ESEWA_SECRET_KEY = '8gBm/:&EnhH.1/q';
+const ESEWA_PRODUCT_CODE = 'EPAYTEST';
+const ESEWA_GATEWAY_URL = 'https://rc-epay.esewa.com.np/api/epay/main/v2/form';
+const ESEWA_STATUS_CHECK_URL = 'https://uat.esewa.com.np/api/epay/transaction/status/';
+
+// Generate HMAC-SHA256 signature
+function generateEsewaSignature(message, secret) {
+    return crypto.createHmac('sha256', secret).update(message).digest('base64');
+}
+
+// POST - Initiate eSewa payment (generate signed form params)
+app.post('/api/esewa/initiate', (req, res) => {
+    const { totalAmount, orderId } = req.body;
+
+    if (!totalAmount || !orderId) {
+        return res.status(400).json({ success: false, message: 'totalAmount and orderId are required' });
+    }
+
+    const transactionUuid = `UB-${orderId}-${Date.now()}`;
+    const amount = parseFloat(totalAmount).toFixed(2);
+    const taxAmount = '0';
+    const serviceCharge = '0';
+    const deliveryCharge = '0';
+
+    // Signature message format required by eSewa v2
+    const message = `total_amount=${amount},transaction_uuid=${transactionUuid},product_code=${ESEWA_PRODUCT_CODE}`;
+    const signature = generateEsewaSignature(message, ESEWA_SECRET_KEY);
+
+    res.json({
+        success: true,
+        gatewayUrl: ESEWA_GATEWAY_URL,
+        params: {
+            amount: amount,
+            tax_amount: taxAmount,
+            total_amount: amount,
+            transaction_uuid: transactionUuid,
+            product_code: ESEWA_PRODUCT_CODE,
+            product_service_charge: serviceCharge,
+            product_delivery_charge: deliveryCharge,
+            success_url: 'http://localhost:3000/esewa-success',
+            failure_url: 'http://localhost:3000/esewa-failure',
+            signed_field_names: 'total_amount,transaction_uuid,product_code',
+            signature: signature
+        }
+    });
+});
+
+// GET - eSewa success redirect handler
+app.get('/esewa-success', (req, res) => {
+    // Redirect to frontend success page, passing encoded data along
+    const encodedData = req.query.data || '';
+    res.redirect(`http://127.0.0.1:5500/frontend/esewa-success.html?data=${encodedData}`);
+});
+
+// GET - eSewa failure redirect handler  
+app.get('/esewa-failure', (req, res) => {
+    res.redirect(`http://127.0.0.1:5500/frontend/checkout.html?payment=failed`);
+});
+
+// POST - Verify eSewa payment and save order
+app.post('/api/esewa/verify-and-order', async (req, res) => {
+    const { encodedData, orderData } = req.body;
+
+    if (!encodedData) {
+        return res.status(400).json({ success: false, message: 'Missing payment data' });
+    }
+
+    try {
+        // Decode base64 response from eSewa
+        const decoded = JSON.parse(Buffer.from(encodedData, 'base64').toString('utf-8'));
+
+        // Verify signature
+        const { transaction_uuid, total_amount, product_code, status, transaction_code, signed_field_names, signature } = decoded;
+
+        if (status !== 'COMPLETE') {
+            return res.status(400).json({ success: false, message: `Payment not completed. Status: ${status}` });
+        }
+
+        // Rebuild and verify signature
+        const fields = signed_field_names.split(',');
+        const message = fields.map(f => `${f}=${decoded[f]}`).join(',');
+        const expectedSig = generateEsewaSignature(message, ESEWA_SECRET_KEY);
+
+        if (expectedSig !== signature) {
+            return res.status(400).json({ success: false, message: 'Signature mismatch. Payment verification failed.' });
+        }
+
+        // Save order to database if orderData is provided
+        if (orderData) {
+            const { firstName, lastName, email, address, city, phone, items, totalAmount, userId } = orderData;
+            const shippingAddress = `${address}, ${city}`;
+
+            const orderQuery = `INSERT INTO orders (user_id, total_amount, status, shipping_address, contact_number, payment_method)
+                                VALUES (?, ?, 'processing', ?, ?, 'esewa')`;
+
+            db.query(orderQuery, [userId || null, totalAmount, shippingAddress, phone], (err, orderResult) => {
+                if (err) {
+                    console.error('Error creating eSewa order:', err);
+                    return res.status(500).json({ success: false, message: 'Payment verified but failed to save order' });
+                }
+
+                const orderId = orderResult.insertId;
+                const itemValues = items.map(item => [orderId, item.productId || null, item.quantity, item.price]);
+                const itemsQuery = `INSERT INTO order_items (order_id, product_id, quantity, price_at_time) VALUES ?`;
+
+                db.query(itemsQuery, [itemValues], (err) => {
+                    if (err) {
+                        console.error('Error inserting eSewa order items:', err);
+                        return res.status(500).json({ success: false, message: 'Order created but failed to save items' });
+                    }
+
+                    res.json({
+                        success: true,
+                        message: 'eSewa payment verified and order placed successfully',
+                        orderId: orderId,
+                        transactionCode: transaction_code
+                    });
+                });
+            });
+        } else {
+            res.json({
+                success: true,
+                message: 'eSewa payment verified successfully',
+                transactionCode: transaction_code
+            });
+        }
+    } catch (err) {
+        console.error('eSewa verification error:', err);
+        res.status(500).json({ success: false, message: 'Failed to verify payment' });
+    }
 });
 
 // Start server

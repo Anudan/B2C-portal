@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Urban Barrels | Checkout</title>
+    <meta name="description" content="Complete your purchase securely. Pay with Cash on Delivery or eSewa digital wallet.">
 
     <!-- Google Fonts -->
     <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&family=Montserrat:wght@300;400;500;600&display=swap" rel="stylesheet">
@@ -11,6 +12,7 @@
     <link rel="stylesheet" href="../assets/css/style.css">
     <link rel="stylesheet" href="../assets/css/cart.css">
     <link rel="stylesheet" href="../assets/css/checkout.css">
+    <link rel="stylesheet" href="../assets/css/esewa-success.css">
 </head>
 <body class="cart-page">
 
@@ -27,43 +29,78 @@
                     <div class="form-row">
                         <div class="form-group">
                             <label>First Name</label>
-                            <input type="text" id="fname" required>
+                            <input type="text" id="fname" required placeholder="Ram">
                         </div>
                         <div class="form-group">
                             <label>Last Name</label>
-                            <input type="text" id="lname" required>
+                            <input type="text" id="lname" required placeholder="Sharma">
                         </div>
                     </div>
                     <div class="form-group">
                         <label>Email Address</label>
-                        <input type="email" id="email" required>
+                        <input type="email" id="email" required placeholder="ram@example.com">
                     </div>
                     <div class="form-group">
                         <label>Shipping Address</label>
-                        <input type="text" id="address" required>
+                        <input type="text" id="address" required placeholder="Thamel, Kathmandu">
                     </div>
                     <div class="form-row">
                         <div class="form-group">
                             <label>City</label>
-                            <input type="text" id="city" required>
+                            <input type="text" id="city" required placeholder="Kathmandu">
                         </div>
                         <div class="form-group">
                             <label>Phone Number</label>
-                            <input type="tel" id="phone" required>
+                            <input type="tel" id="phone" required placeholder="98XXXXXXXX">
                         </div>
                     </div>
-                    
+
+                    <!-- ── Payment Method ── -->
                     <h3 class="summary-title" style="margin-top: 30px;">Payment Method</h3>
-                    <div class="form-group">
-                        <label>
-                            <input type="radio" name="payment" value="cod" checked style="width: auto; margin-right: 10px;">
-                            Cash on Delivery
+                    <div class="payment-options" id="payment-options">
+
+                        <!-- Cash on Delivery -->
+                        <label class="payment-card" id="cod-card">
+                            <input type="radio" name="payment" value="cod" checked hidden>
+                            <div class="payment-card-inner">
+                                <div class="payment-icon cod-icon">🏠</div>
+                                <div class="payment-info">
+                                    <span class="payment-name">Cash on Delivery</span>
+                                    <span class="payment-desc">Pay when your order arrives</span>
+                                </div>
+                                <div class="payment-check">✓</div>
+                            </div>
                         </label>
-                    <br>
-                        <label>
-                            <input type="radio" name="payment" value="esewa" style="width: auto; margin-right: 10px;">
-                            eSewa
+
+                        <!-- eSewa -->
+                        <label class="payment-card" id="esewa-card">
+                            <input type="radio" name="payment" value="esewa" hidden>
+                            <div class="payment-card-inner">
+                                <div class="payment-icon esewa-icon">
+                                    <svg width="28" height="28" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                        <circle cx="20" cy="20" r="20" fill="#60BB46"/>
+                                        <text x="50%" y="55%" dominant-baseline="middle" text-anchor="middle" fill="white" font-size="14" font-weight="bold" font-family="Arial">e</text>
+                                    </svg>
+                                </div>
+                                <div class="payment-info">
+                                    <span class="payment-name">eSewa</span>
+                                    <span class="payment-desc">Pay securely with eSewa wallet</span>
+                                </div>
+                                <div class="payment-check">✓</div>
+                            </div>
                         </label>
+                    </div>
+
+                    <!-- eSewa demo credentials hint -->
+                    <div class="esewa-hint" id="esewa-hint" style="display:none;">
+                        <div class="esewa-hint-inner">
+                            <span class="hint-badge">Demo</span>
+                            <div>
+                                <strong>Test eSewa ID:</strong> 9806800001 &nbsp;|&nbsp;
+                                <strong>Password:</strong> Nepal@123 &nbsp;|&nbsp;
+                                <strong>OTP:</strong> 123456
+                            </div>
+                        </div>
                     </div>
                 </form>
             </div>
@@ -77,7 +114,9 @@
                     <span>Total</span>
                     <span id="final-total">₨ 0</span>
                 </div>
-                <button type="submit" form="checkout-form" class="checkout-btn" style="margin-top: 20px;">Place Order</button>
+                <button type="submit" form="checkout-form" class="checkout-btn" id="place-order-btn" style="margin-top: 20px;">
+                    Place Order
+                </button>
             </div>
         </div>
     </div>
@@ -92,5 +131,36 @@
     <!-- External JS -->
     <script src="../assets/js/utils/cart-logic.js"></script>
     <script src="../assets/js/checkout.js"></script>
+
+    <!-- Payment card interactive behaviour -->
+    <script>
+        const paymentCards = document.querySelectorAll('.payment-card');
+        const placeOrderBtn = document.getElementById('place-order-btn');
+        const esewaHint = document.getElementById('esewa-hint');
+
+        paymentCards.forEach(card => {
+            card.addEventListener('click', () => {
+                // Update selected states
+                paymentCards.forEach(c => c.classList.remove('selected'));
+                card.classList.add('selected');
+                card.querySelector('input[type="radio"]').checked = true;
+
+                const val = card.querySelector('input').value;
+                if (val === 'esewa') {
+                    placeOrderBtn.textContent = 'Pay with eSewa →';
+                    placeOrderBtn.classList.add('esewa-btn');
+                    esewaHint.style.display = 'block';
+                } else {
+                    placeOrderBtn.textContent = 'Place Order';
+                    placeOrderBtn.classList.remove('esewa-btn');
+                    esewaHint.style.display = 'none';
+                }
+            });
+        });
+
+        // Set COD as initially selected
+        document.getElementById('cod-card').classList.add('selected');
+    </script>
 </body>
 </html>
+

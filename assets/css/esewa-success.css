@@ -1,0 +1,192 @@
+/* ============ eSewa Success / Failure Page Styles ============ */
+
+.esewa-result-container {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 70vh;
+    padding: 40px 20px;
+}
+
+.result-card {
+    background: #fff;
+    border-radius: 24px;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.10);
+    padding: 60px 50px;
+    max-width: 520px;
+    width: 100%;
+    text-align: center;
+    animation: slideUp 0.5s ease;
+}
+
+@keyframes slideUp {
+    from { opacity: 0; transform: translateY(30px); }
+    to   { opacity: 1; transform: translateY(0);    }
+}
+
+/* -------- Icons -------- */
+.result-icon {
+    width: 80px;
+    height: 80px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 36px;
+    margin: 0 auto 28px;
+    font-weight: 700;
+}
+
+.success-icon {
+    background: linear-gradient(135deg, #43e97b 0%, #38f9d7 100%);
+    color: #fff;
+    box-shadow: 0 10px 30px rgba(67, 233, 123, 0.35);
+    animation: popIn 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+}
+
+.failure-icon {
+    background: linear-gradient(135deg, #f5576c 0%, #f093fb 100%);
+    color: #fff;
+    box-shadow: 0 10px 30px rgba(245, 87, 108, 0.35);
+}
+
+@keyframes popIn {
+    0%   { transform: scale(0); }
+    70%  { transform: scale(1.15); }
+    100% { transform: scale(1); }
+}
+
+/* -------- Text -------- */
+.result-title {
+    font-family: "Playfair Display", serif;
+    font-size: 28px;
+    color: var(--primary, #1a1a1a);
+    margin-bottom: 12px;
+}
+
+.result-subtitle {
+    color: #666;
+    font-size: 15px;
+    line-height: 1.6;
+    margin-bottom: 32px;
+}
+
+/* -------- Detail rows -------- */
+.result-details {
+    background: #f8f8f8;
+    border-radius: 14px;
+    padding: 20px 24px;
+    margin-bottom: 36px;
+    text-align: left;
+}
+
+.detail-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 0;
+    border-bottom: 1px solid rgba(0,0,0,0.06);
+    font-size: 14px;
+}
+
+.detail-row:last-child {
+    border-bottom: none;
+}
+
+.detail-row span {
+    color: #888;
+}
+
+.detail-row strong {
+    color: #1a1a1a;
+    font-weight: 600;
+}
+
+/* -------- Buttons -------- */
+.result-actions {
+    display: flex;
+    gap: 14px;
+    justify-content: center;
+    flex-wrap: wrap;
+}
+
+.result-btn {
+    padding: 14px 28px;
+    border-radius: 12px;
+    font-size: 14px;
+    font-weight: 600;
+    text-decoration: none;
+    transition: transform 0.2s, box-shadow 0.2s;
+    cursor: pointer;
+}
+
+.result-btn:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 20px rgba(0,0,0,0.15);
+}
+
+.btn-secondary.result-btn {
+    background: #f0f0f0;
+    color: #1a1a1a;
+    border: none;
+}
+
+/* -------- Spinner -------- */
+.esewa-spinner {
+    width: 56px;
+    height: 56px;
+    border: 5px solid rgba(192, 138, 59, 0.2);
+    border-top-color: var(--primary, #c08a3b);
+    border-radius: 50%;
+    animation: spin 0.9s linear infinite;
+    margin: 0 auto 28px;
+}
+
+@keyframes spin {
+    to { transform: rotate(360deg); }
+}
+
+/* -------- Payment Failed Banner (checkout.html) -------- */
+.payment-failed-banner {
+    background: linear-gradient(135deg, #f5576c, #f093fb);
+    color: #fff;
+    border-radius: 14px;
+    padding: 14px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 24px;
+    font-size: 14px;
+    font-weight: 500;
+    gap: 12px;
+    animation: slideDown 0.4s ease;
+}
+
+@keyframes slideDown {
+    from { opacity: 0; transform: translateY(-10px); }
+    to   { opacity: 1; transform: translateY(0); }
+}
+
+.payment-failed-banner button {
+    background: rgba(255,255,255,0.25);
+    border: none;
+    color: #fff;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    cursor: pointer;
+    font-size: 14px;
+    flex-shrink: 0;
+    transition: background 0.2s;
+}
+
+.payment-failed-banner button:hover {
+    background: rgba(255,255,255,0.45);
+}
+
+/* eSewa radio label highlight */
+input[name="payment"][value="esewa"]:checked ~ span,
+label:has(input[name="payment"][value="esewa"]:checked) {
+    color: #60bb46;
+    font-weight: 600;
+}

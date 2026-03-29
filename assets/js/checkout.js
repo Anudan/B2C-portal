@@ -6,6 +6,24 @@ document.addEventListener('DOMContentLoaded', () => {
     const checkoutContainer = document.getElementById('checkout-container');
     const orderSuccess = document.getElementById('order-success');
 
+    // Show payment failure banner if redirected back from eSewa failure
+    const urlParams = new URLSearchParams(window.location.search);
+    if (urlParams.get('payment') === 'failed') {
+        showPaymentFailedBanner();
+    }
+
+    function showPaymentFailedBanner() {
+        const banner = document.createElement('div');
+        banner.id = 'payment-failed-banner';
+        banner.innerHTML = `
+            <div class="payment-failed-banner">
+                <span>⚠️ Payment was cancelled or failed. Please try again.</span>
+                <button onclick="this.parentElement.parentElement.remove()">✕</button>
+            </div>
+        `;
+        document.querySelector('.container').prepend(banner);
+    }
+
     function renderOrderSummary() {
         if (!window.CartLogic) return;
 
@@ -71,6 +89,13 @@ document.addEventListener('DOMContentLoaded', () => {
             price: item.price
         }));
 
+        // ── eSewa Payment Flow ──
+        if (paymentMethod === 'esewa') {
+            await handleEsewaPayment({ firstName, lastName, email, address, city, phone, items, totalAmount, userId }, btn);
+            return;
+        }
+
+        // ── Cash on Delivery Flow ──
         try {
             const response = await fetch('http://localhost:3000/api/orders', {
                 method: 'POST',
@@ -118,6 +143,57 @@ document.addEventListener('DOMContentLoaded', () => {
             btn.disabled = false;
         }
     });
+
+    async function handleEsewaPayment(orderData, btn) {
+        try {
+            // Save order data in sessionStorage so esewa-success.html can use it
+            sessionStorage.setItem('pendingOrder', JSON.stringify(orderData));
+
+            // Get a temporary order reference ID (timestamp)
+            const tempOrderRef = Date.now();
+
+            // Call backend to get signed eSewa params
+            const response = await fetch('http://localhost:3000/api/esewa/initiate', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    totalAmount: orderData.totalAmount,
+                    orderId: tempOrderRef
+                })
+            });
+
+            const data = await response.json();
+
+            if (!data.success) {
+                alert('Failed to initiate eSewa payment. Please try again.');
+                btn.innerText = 'Place Order';
+                btn.disabled = false;
+                return;
+            }
+
+            // Build and auto-submit the eSewa payment form
+            const form = document.createElement('form');
+            form.method = 'POST';
+            form.action = data.gatewayUrl;
+
+            Object.entries(data.params).forEach(([key, value]) => {
+                const input = document.createElement('input');
+                input.type = 'hidden';
+                input.name = key;
+                input.value = value;
+                form.appendChild(input);
+            });
+
+            document.body.appendChild(form);
+            form.submit(); // Redirects user to eSewa sandbox
+
+        } catch (err) {
+            console.error('eSewa initiation error:', err);
+            alert('Could not connect to the server. Please make sure the backend is running and try again.');
+            btn.innerText = 'Place Order';
+            btn.disabled = false;
+        }
+    }
 
     renderOrderSummary();
 });
